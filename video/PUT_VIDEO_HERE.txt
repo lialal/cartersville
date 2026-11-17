@@ -1,0 +1,6 @@
+trail.mp4   the Trail of Tears route animation (already here, shrunk from 279 MB to 2.6 MB).
+
+OPTIONAL slots. Add either file and the page uses it, leave them out and the page skips them:
+  cville.mp4     OPENING. Found footage of people talking up Cartersville. Plays full screen WITH its sound,
+                 then hard-cuts to black and "This county has had two names."
+  Keep it under about 60 seconds. GitHub's web upload limit is 25 MB per file.

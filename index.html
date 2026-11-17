@@ -1,0 +1,511 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#000000">
+<title>This county has had two names</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,300;0,6..72,400;1,6..72,300&display=swap" rel="stylesheet">
+<style>
+  :root { --ink:#f1eee7; --dim:rgba(241,238,231,.6); }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  html { background:#000; }
+  body { background:#000; color:var(--ink); font-family:"Newsreader", Georgia, "Times New Roman", serif; -webkit-font-smoothing:antialiased; }
+  body.locked { overflow:hidden; height:100vh; }
+
+  /* ---------- fixed stage: everything you see lives here ---------- */
+  #stage { position:fixed; inset:0; overflow:hidden; background:#000; }
+
+  .frame { position:absolute; inset:5vh 7vw 27vh; display:flex; align-items:center; justify-content:center;
+           opacity:0; transition:opacity 1.1s ease; }
+  .frame.on { opacity:1; }
+  .pic { position:relative; overflow:hidden; background:#0b0b0b;
+         box-shadow:0 0 0 1px rgba(255,255,255,.08), 0 24px 60px rgba(0,0,0,.65); }
+  .pic img { position:absolute; inset:0; width:100%; height:100%; display:block; user-select:none; -webkit-user-drag:none;
+             will-change:transform; }
+  .pic .ph { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; text-align:center;
+             padding:24px; color:var(--dim); font:14px/1.5 ui-monospace, Menlo, monospace; border:1px dashed rgba(255,255,255,.25); }
+
+  /* full-bleed video (the opening montage, the football footage) */
+  .vframe { position:absolute; inset:0; background:#000; opacity:0; transition:opacity 1.1s ease; }
+  .vframe.on { opacity:1; }
+  .vframe.cut, .vframe.cut.on { transition:none; }
+  .vframe.done { opacity:0 !important; }
+  .vframe video { width:100%; height:100%; object-fit:cover; display:block; }
+  .vframe.dim::after { content:""; position:absolute; inset:0; background:rgba(0,0,0,.55); }
+  .vframe.grad::after { content:""; position:absolute; inset:0; background:linear-gradient(to top, rgba(0,0,0,.88), rgba(0,0,0,.35) 38%, rgba(0,0,0,0) 62%); }
+  .vframe { overflow:hidden; }
+  .vframe img { width:100%; height:100%; object-fit:cover; display:block; will-change:transform; user-select:none; -webkit-user-drag:none; }
+
+  /* captions */
+  .cap { position:absolute; left:7vw; right:7vw; bottom:6vh; text-align:center;
+         opacity:0; transform:translateY(12px); pointer-events:none;
+         transition:opacity .9s ease, transform .9s ease; }
+  .cap.on { opacity:1; transform:none; transition-delay:.45s; }
+  .cap .date { font:400 12px/1 ui-monospace, Menlo, monospace; letter-spacing:.22em; color:var(--dim); margin-bottom:12px; }
+  .cap .txt { font-weight:300; font-size:clamp(20px, 2.35vw, 35px); line-height:1.27; letter-spacing:.003em; text-wrap:balance; max-width:30em; margin:0 auto; }
+
+  /* black screens, and image screens whose image is missing */
+  .cap.black, .cap.noimg, .cap.end { left:8vw; right:8vw; top:50%; bottom:auto;
+         transform:translateY(calc(-50% + 12px)); }
+  .cap.black.on, .cap.noimg.on, .cap.end.on { transform:translateY(-50%); }
+  .cap.black .txt, .cap.noimg .txt { font-size:clamp(28px, 4.4vw, 68px); line-height:1.15; max-width:20em; margin:0 auto; }
+  .cap.noimg .txt { font-size:clamp(24px, 3.4vw, 52px); }
+
+  /* final screen: the question, then the name */
+  .cap.end { display:grid; }
+  .cap.end > * { grid-area:1/1; transition:opacity 1.6s ease; }
+  .cap.end .q { display:flex; flex-direction:column; gap:.35em; font-weight:300; font-size:clamp(28px, 4.4vw, 68px); line-height:1.15; text-wrap:balance; }
+  .cap.end .t { align-self:center; font-weight:400; font-size:clamp(30px, 6.2vw, 100px); letter-spacing:.2em; padding-left:.2em; opacity:0; }
+  .cap.end.title .q { opacity:0; }
+  .cap.end.title .t { opacity:1; }
+
+  #credit { position:absolute; right:3vw; top:2.2vh; font:400 12px/1.3 ui-monospace, Menlo, monospace; letter-spacing:.06em; color:rgba(241,238,231,.5);
+            text-align:right; max-width:50vw; transition:opacity .6s ease; }
+
+  #mute { position:absolute; left:3vw; top:1.6vh; z-index:5; background:none; border:0; color:rgba(241,238,231,.5); cursor:pointer;
+          font:400 12px/1.3 ui-monospace, Menlo, monospace; letter-spacing:.12em; text-transform:uppercase; padding:6px 4px; }
+  #mute:hover, #mute:focus-visible { color:var(--ink); outline:none; }
+
+  #hint { position:absolute; left:0; right:0; bottom:4vh; text-align:center; color:var(--dim);
+          font:400 12px/1 ui-monospace, Menlo, monospace; letter-spacing:.3em; text-transform:uppercase;
+          opacity:0; transition:opacity 1.2s ease; pointer-events:none; }
+  #hint.on { opacity:1; }
+  #hint i { display:block; font-style:normal; margin-top:10px; letter-spacing:0; animation:bob 2.2s ease-in-out infinite; }
+  @keyframes bob { 0%,100% { transform:translateY(0) } 50% { transform:translateY(6px) } }
+
+  /* ---------- scroll track: invisible spacers that give you something to scroll ---------- */
+  #track { position:relative; z-index:1; }
+  .chap { width:100%; }
+
+  #sources { position:relative; z-index:2; min-height:100vh; padding:34vh 8vw 14vh;
+             background:linear-gradient(to bottom, rgba(0,0,0,0), #000 30vh); }
+  #sources h2 { font:400 12px/1 ui-monospace, Menlo, monospace; letter-spacing:.3em; text-transform:uppercase; color:var(--dim); margin-bottom:28px; }
+  #sources ul { list-style:none; max-width:44em; }
+  #sources li { font-weight:300; font-size:clamp(16px, 1.5vw, 21px); line-height:1.4; margin-bottom:14px; color:rgba(241,238,231,.85); }
+  #sources p.by { margin-top:44px; color:var(--dim); font:400 12px/1.6 ui-monospace, Menlo, monospace; letter-spacing:.08em; }
+
+  /* ---------- gate (browsers won't play sound until someone clicks) ---------- */
+  #gate { position:fixed; inset:0; z-index:20; background:#000; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:30px;
+          transition:opacity 1.4s ease; }
+  #gate.out { opacity:0; pointer-events:none; }
+  #gate p { color:var(--dim); font:400 12px/1 ui-monospace, Menlo, monospace; letter-spacing:.3em; text-transform:uppercase; }
+  #gate button { background:none; color:var(--ink); border:1px solid rgba(241,238,231,.4); font:300 22px/1 "Newsreader", Georgia, serif;
+                 letter-spacing:.1em; padding:14px 38px; cursor:pointer; }
+  #gate button:hover, #gate button:focus-visible { border-color:var(--ink); outline:none; }
+
+  .sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+
+  @media (max-width:720px) {
+    .frame { inset:8vh 5vw 36vh; }
+    .cap { left:6vw; right:6vw; bottom:5vh; }
+    .cap .txt { font-size:clamp(19px, 5.2vw, 26px); }
+    #credit { max-width:70vw; }
+  }
+  @media (prefers-reduced-motion:reduce) {
+    .cap, .frame { transition-duration:.01s; transition-delay:0s !important; }
+    #hint i { animation:none; }
+  }
+</style>
+</head>
+<body class="locked">
+
+<div id="gate">
+  <p>Best with sound on</p>
+  <button id="begin" type="button">Begin</button>
+</div>
+
+<div id="stage">
+  <div id="frames"></div>
+  <div id="caps" aria-live="polite"></div>
+  <div id="credit"></div>
+  <button id="mute" type="button" aria-label="Turn sound off">Sound on</button>
+  <div id="hint">Scroll<i>&#8595;</i></div>
+</div>
+
+<main id="track"></main>
+
+<section id="sources">
+  <h2>Sources</h2>
+  <!-- Edit these so each line names the exact item you used (title, date, link). -->
+  <ul>
+    <li>John Bethune, <em>A Map of that part of Georgia occupied by the Cherokee Indians</em>, 1831 &mdash; Library of Congress, Geography and Map Division.</li>
+    <li><em>Cherokee Phoenix</em>, vol. 1, no. 24, New Echota, August 13, 1828.</li>
+    <li>Trail of Tears route animation.</li>
+    <li>Aerial photograph of Bartow County, Georgia. Roselawn House Museum, Cartersville.</li>
+    <li>Chantal Parker, &ldquo;Cartersville,&rdquo; <em>New Georgia Encyclopedia</em> (Cartersville settled 1838&ndash;39, after Cherokee removal).</li>
+    <li>Portrait of Francis S. Bartow. Marker for Brig. Gen. Francis S. Bartow, placed 1936 by the Georgia Division, United Daughters of the Confederacy.</li>
+    <li>Rebecca Latimer Felton, Tybee Island speech, as printed in the press, 1897.</li>
+    <li>The burned <em>Daily Record</em> building, Wilmington, North Carolina, 1898.</li>
+    <li>Karen Pooley, &ldquo;Segregation&rsquo;s New Geography: The Atlanta Metro Region, Race, and the Declining Prospects for Upward Mobility,&rdquo; <em>Southern Spaces</em>, April 15, 2015. Maps of change in non-Hispanic white and Black population, 2000&ndash;2010; sources: 2000 and 2010 Census.</li>
+    <li>Woodland High School football photograph.</li>
+  </ul>
+  <p class="by">Liala Layther &middot; Digital Resistance &middot; Hunter College &middot; Fall 2026</p>
+</section>
+
+<noscript><p style="position:fixed;inset:0;z-index:99;background:#000;color:#f1eee7;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center">This page needs JavaScript. This county has had two names.</p></noscript>
+
+<!-- =====================================================================
+     EDIT HERE. Everything you see on screen comes from this list, in order.
+     - text    : the words on screen (these are also the voice-over lines)
+     - img     : file name in the images/ folder, no extension (jpg, png or webp)
+     - vo      : file name in the audio/ folder, no extension (mp3, m4a or wav)
+     - date    : the small label above the words
+     - h       : how long the section is to scroll through (100 = one screen)
+     - zoom    : how far the picture slowly pushes in as you scroll (1 = not at all)
+     - origin  : where the push-in is aimed, "x% y%" of the picture (50% 50% = center)
+     - fill   : true = the picture fills the whole screen instead of sitting in a frame.   pos: which part stays in view ("50% 12%").
+     - hold   : true = the video stops on its last frame instead of fading out.
+     - video  : file name in the video/ folder, no extension (mp4 or webm). Plays full screen behind the words.
+     - sound  : true = the video's own sound plays (the montage). false = silent.
+     - cut    : true = hard cut in and out, no fade.   onEnd:"next" = jump to the next screen when the video ends.
+     - bed    : loudness of the low tone on this screen (0 = silence). Leave out to use BED_LEVEL.
+     A video that is missing from the video/ folder is skipped, so the page still works without it.
+     ===================================================================== -->
+<script>
+const SHOW_HOME_LINES = true;    // the two "home" lines. false = leave them out (or open the page with ?home=0)
+const BED_LEVEL = 0.065;         // loudness of the low tone under everything (0 = off)
+
+const CHAPTERS = [
+  // OPTIONAL "search result" opening: found footage of people talking up Cartersville. Skipped if video/cville.mp4 isn't there.
+  { id:"cville", kind:"video", video:"cville", sound:true, bed:0, cut:true, onEnd:"next", h:240 },
+
+  // The pretty version. Silent. Then a hard cut to black.
+  { id:"roselawn", kind:"image", img:"roselawn", fill:true, cut:true, bed:0, h:150, zoom:1.08,
+    alt:"Roselawn House Museum, Cartersville, Georgia" },
+
+  { id:"names", kind:"black", h:120,
+    text:"This county has had two names." },
+
+  { id:"phoenix", kind:"image", img:"phoenix", date:"1828", h:150, zoom:1.18, origin:"50% 16%", tension:0,
+    text:"The Cherokee Nation printed its own newspaper.",
+    alt:"Front page of the Cherokee Phoenix, New Echota, August 13, 1828", credit:"" },
+
+  { id:"map", kind:"image", img:"map", date:"1832", h:200, zoom:1.5, origin:"46% 56%", tension:.05,
+    text:"In 1832, Georgia carved Cass County out of the Cherokee Nation. It was named for Lewis Cass, the man who oversaw Indian Removal.",
+    alt:"1831 map of the part of Georgia occupied by the Cherokee Indians", credit:"Library of Congress" },
+
+  { id:"trail", kind:"image", video:"trail", sound:false, loop:false, hold:true, date:"1838", h:240, tension:.2,
+    text:"Six years later, the Cherokee were forced out." },
+
+  { id:"aerial", kind:"image", img:"aerial", fill:true, date:"1838\u201339", h:190, zoom:1.1, origin:"60% 45%", tension:.25,
+    text:"Cartersville was settled right after the Cherokee were removed.",
+    alt:"Aerial view of a road through the countryside in Bartow County, Georgia" },
+
+  { id:"bartow", kind:"image", img:"bartow", date:"1861", h:150, zoom:1.1, origin:"50% 35%", tension:.3,
+    text:"In 1861 it was renamed for a Confederate officer.",
+    alt:"Portrait of Francis S. Bartow" },
+
+  { id:"marker", kind:"image", img:"bartow_marker", date:"1936", h:170, zoom:1.35, origin:"50% 40%", tension:.4,
+    text:"In 1936, the United Daughters of the Confederacy marked the spot: \u201CThe first Confederate officer to give his life on the field.\u201D",
+    alt:"Bronze marker for Brigadier General Francis Stebbings Bartow" },
+
+  { id:"felton", kind:"image", img:"felton", date:"1897", h:240, zoom:3, origin:"91% 43%", tension:1,
+    text:"Rebecca Latimer Felton, of Cartersville, called to lynch Black men \u201Ca thousand times a week if necessary.\u201D",
+    alt:"Newspaper text of Rebecca Latimer Felton\u2019s speech", credit:"" },
+
+  { id:"record", kind:"image", img:"daily_record", date:"1898", h:180, zoom:1.1, origin:"45% 50%", tension:.8,
+    text:"A Black editor answered her in print. A mob burned his newspaper office.",
+    alt:"The burned Daily Record building in Wilmington, North Carolina, 1898", credit:"" },
+
+  { id:"senate", kind:"image", img:"senate_1922", date:"1922", h:160, zoom:1.1, origin:"40% 40%", tension:.6,
+    text:"In 1922, she became the first woman to sit in the U.S. Senate.",
+    alt:"1922 cartoon: a senator hands Mrs. Felton her credentials", credit:"" },
+
+  // Now.
+  { id:"pop_white", kind:"image", img:"pop_white", date:"2000\u20132010", h:170, zoom:1.3, origin:"0% 15%", tension:.5,
+    text:"In the 2000s, Bartow County\u2019s non-Hispanic white population grew by 10,000 to 25,000.",
+    alt:"Map of change in non-Hispanic white population in the Atlanta metro region, 2000 to 2010", credit:"Karen Pooley, Southern Spaces, 2015 (2000 and 2010 Census)" },
+
+  { id:"pop_black", kind:"image", img:"pop_black", date:"2000\u20132010", h:170, zoom:1.3, origin:"0% 15%", tension:.5,
+    text:"Its non-Hispanic Black population grew by fewer than 10,000.",
+    alt:"Map of change in non-Hispanic Black population in the Atlanta metro region, 2000 to 2010", credit:"Karen Pooley, Southern Spaces, 2015 (2000 and 2010 Census)" },
+
+  { id:"close", kind:"end", h:240,
+    q:["Whose land is this?", "Whose names do we keep?"], title:"BARTOW COUNTY" }
+];
+
+// Optional. Two screens that put you in the story. They slot in before the ending.
+const HOME_LINES = [
+  { id:"home1", kind:"image", img:"woodland", fill:true, pos:"50% 12%", h:170, zoom:1.06, origin:"50% 30%", tension:.2,
+    text:"I went to high school a few miles from Etowah Mounds.",
+    alt:"Three Woodland High School football players in red light" },
+  { id:"home2", kind:"black", h:130, text:"Our rival school is named Cass." }
+];
+</script>
+
+<script>
+(() => {
+"use strict";
+const Q = new URLSearchParams(location.search);
+const DEV  = Q.has("dev");                                   // ?dev shows labelled boxes where images are missing
+const HOME = Q.has("home") ? Q.get("home") !== "0" : SHOW_HOME_LINES;
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const $ = s => document.querySelector(s);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const ease = t => t * t * (3 - 2 * t);
+
+const list = CHAPTERS.slice();
+if (HOME) list.splice(list.findIndex(c => c.id === "close"), 0, ...HOME_LINES);
+
+const track = $("#track"), framesEl = $("#frames"), capsEl = $("#caps"), creditEl = $("#credit"),
+      hint = $("#hint"), gate = $("#gate"), muteBtn = $("#mute");
+
+/* ------------------------------------------------------------------ build */
+function loadImg(c) {
+  const exts = ["jpg", "jpeg", "png", "webp"]; let k = 0;
+  const img = c.img_el;
+  img.onload = () => { c.nw = img.naturalWidth; c.nh = img.naturalHeight; c.missing = false; if (c.frame) fit(c); };
+  img.onerror = () => {
+    if (k < exts.length) { img.src = `images/${c.img}.${exts[k++]}`; return; }
+    c.missing = true;
+    if (c.fill) {
+      c.vmissing = true; c.vf.style.display = "none";
+      if (!c.text) { c.skip = true; c.sec.style.display = "none"; c.cap.style.display = "none"; if (started) { measure(); onScroll(); } }
+      else c.cap.classList.add("noimg");
+      return;
+    }
+    if (DEV) {
+      const ph = document.createElement("div"); ph.className = "ph"; ph.textContent = `images/${c.img}.jpg`;
+      c.pic.appendChild(ph); img.remove(); fit(c);
+    } else {
+      c.frame.style.display = "none"; c.cap.classList.add("noimg");
+    }
+  };
+  img.src = `images/${c.img}.${exts[k++]}`;
+}
+function fit(c) {
+  if (!c.frame) return;
+  const w = c.frame.clientWidth, h = c.frame.clientHeight, nw = c.nw || 4, nh = c.nh || 3;
+  const s = Math.min(w / nw, h / nh);
+  c.pic.style.width = Math.round(nw * s) + "px"; c.pic.style.height = Math.round(nh * s) + "px";
+}
+function loadVideo(c) {
+  const exts = ["mp4", "webm"]; let k = 0; const v = c.v;
+  v.addEventListener("error", () => {
+    if (k < exts.length) { v.src = `video/${c.video}.${exts[k++]}`; return; }
+    c.vmissing = true;
+    if (c.kind === "video") { c.skip = true; c.sec.style.display = "none"; c.cap.style.display = "none"; if (started) { measure(); onScroll(); } }
+    c.vf.style.display = "none";
+    if (c.kind === "image" && !c.img) c.cap.classList.add("noimg");
+  });
+  v.src = `video/${c.video}.${exts[k++]}`;
+}
+
+list.forEach((c, i) => {
+  c.i = i;
+  const sec = document.createElement("section");
+  sec.className = "chap"; sec.style.height = (c.h || 150) + "vh"; sec.dataset.id = c.id;
+  track.appendChild(sec); c.sec = sec;
+
+  const cap = document.createElement("div");
+  cap.className = "cap " + (c.kind || "image");
+  if (c.kind === "end") {
+    cap.innerHTML = `<div class="q">${c.q.map(l => `<span>${l}</span>`).join("")}</div><div class="t">${c.title}</div>`;
+  } else {
+    cap.innerHTML = (c.date ? `<div class="date">${c.date}</div>` : "") + (c.text ? `<p class="txt">${c.text}</p>` : "");
+  }
+  capsEl.appendChild(cap); c.cap = cap;
+
+  if (c.video) {
+    const vf = document.createElement("div"); vf.className = "vframe" + (c.text ? (c.kind === "image" ? " grad" : " dim") : "") + (c.cut ? " cut" : "");
+    const v = document.createElement("video"); v.playsInline = true; v.preload = "metadata"; v.muted = true;
+    v.loop = c.loop !== undefined ? c.loop : !c.sound; v.setAttribute("playsinline", "");
+    vf.appendChild(v); framesEl.appendChild(vf); c.vf = vf; c.v = v;
+    loadVideo(c);
+    v.addEventListener("ended", () => {
+      if (cur !== c.i) return;
+      if (c.onEnd === "next") step(1, true); else if (!c.hold) vf.classList.add("done");
+    });
+  }
+  if (c.img && c.fill) {                       // full-screen photo
+    const vf = document.createElement("div"); vf.className = "vframe" + (c.text ? " grad" : "") + (c.cut ? " cut" : "");
+    const img = document.createElement("img"); img.alt = c.alt || ""; img.decoding = "async"; img.draggable = false;
+    img.style.transformOrigin = c.origin || "50% 50%"; if (c.pos) img.style.objectPosition = c.pos;
+    vf.appendChild(img); framesEl.appendChild(vf); c.vf = vf; c.img_el = img;
+    loadImg(c);
+  } else if (c.img) {
+    const fr = document.createElement("div"); fr.className = "frame";
+    const pic = document.createElement("div"); pic.className = "pic";
+    const img = document.createElement("img"); img.alt = c.alt || ""; img.decoding = "async"; img.draggable = false;
+    img.style.transformOrigin = c.origin || "50% 50%";
+    pic.appendChild(img); fr.appendChild(pic); framesEl.appendChild(fr);
+    Object.assign(c, { frame: fr, pic, img_el: img });
+    fit(c); loadImg(c);
+  }
+});
+
+/* ------------------------------------------------------------------ sound */
+let ac = null, master, duckNode, bus, lp, tens, started = false, muted = false;
+
+function initAudio() {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  ac = new AC();
+  master = ac.createGain(); master.gain.value = 1;
+  const comp = ac.createDynamicsCompressor(); comp.threshold.value = -20; comp.ratio.value = 6; comp.attack.value = .02; comp.release.value = .3;
+  master.connect(comp); comp.connect(ac.destination);
+  duckNode = ac.createGain(); duckNode.connect(master);
+  bus = ac.createGain(); bus.gain.value = 0; bus.connect(duckNode);
+  lp = ac.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 360; lp.Q.value = .6; lp.connect(bus);
+
+  // a low, slightly detuned chord: A, E, a touch of the octave
+  [[55, "sine", .30], [110, "sine", .40], [110.4, "sine", .30], [164.81, "triangle", .15], [165.2, "sine", .10], [220.5, "sine", .06]]
+    .forEach(([f, type, g]) => {
+      const o = ac.createOscillator(), og = ac.createGain();
+      o.type = type; o.frequency.value = f; og.gain.value = g; o.connect(og); og.connect(lp); o.start();
+    });
+
+  // unease: a half step above, fades in as the story turns
+  tens = ac.createGain(); tens.gain.value = 0; tens.connect(lp);
+  [[116.54, .26], [174.61, .14]].forEach(([f, g]) => {
+    const o = ac.createOscillator(), og = ac.createGain();
+    o.type = "triangle"; o.frequency.value = f; og.gain.value = g; o.connect(og); og.connect(tens); o.start();
+  });
+
+  // air: very quiet filtered noise
+  const nb = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate), d = nb.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  const ns = ac.createBufferSource(); ns.buffer = nb; ns.loop = true;
+  const nf = ac.createBiquadFilter(); nf.type = "lowpass"; nf.frequency.value = 500;
+  const ng = ac.createGain(); ng.gain.value = .05; ns.connect(nf); nf.connect(ng); ng.connect(bus); ns.start();
+
+  // slow breathing in the tone
+  const lfo = ac.createOscillator(), lg = ac.createGain(); lfo.frequency.value = .06; lg.gain.value = 70;
+  lfo.connect(lg); lg.connect(lp.frequency); lfo.start();
+}
+const bedTo = (v, secs) => { if (!ac) return; const t = ac.currentTime; bus.gain.cancelScheduledValues(t); bus.gain.setTargetAtTime(v, t, secs / 3); };
+const tensionTo = v => { if (!ac) return; const t = ac.currentTime; tens.gain.cancelScheduledValues(t); tens.gain.setTargetAtTime(v, t, 1.6); };
+const duck = on => { if (!ac) return; duckNode.gain.setTargetAtTime(on ? .35 : 1, ac.currentTime, .25); };
+
+/* voice-over: plain <audio> elements, so a missing file just stays silent */
+function loadVO(name) {
+  return new Promise(res => {
+    const exts = ["mp3", "m4a", "wav", "ogg"]; let k = 0;
+    const a = new Audio(); a.preload = "auto";
+    const next = () => { if (k >= exts.length) return res(null); a.src = `audio/${name}.${exts[k++]}`; };
+    a.addEventListener("error", next);
+    a.addEventListener("loadedmetadata", () => res(a), { once: true });
+    next();
+  });
+}
+let curVO = null, voTimer = 0;
+function stopVO() {
+  clearTimeout(voTimer);
+  const a = curVO; curVO = null; duck(false);
+  if (!a) return;
+  let v = a.volume; clearInterval(a._fade);
+  a._fade = setInterval(() => { v -= .12; if (v <= 0) { clearInterval(a._fade); a.pause(); a.currentTime = 0; a.volume = 1; } else a.volume = v; }, 30);
+}
+function playVO(c) {
+  if (!c.voP) return;
+  c.voP.then(a => {
+    if (!a || cur !== c.i) return;
+    clearInterval(a._fade); a.currentTime = 0; a.volume = 1; a.muted = muted;
+    a.play().then(() => { if (cur !== c.i) { a.pause(); return; } curVO = a; duck(true); }).catch(() => {});
+    a.onended = () => { if (curVO === a) { curVO = null; duck(false); } };
+  });
+}
+function setMuted(m) {
+  muted = m;
+  if (ac) master.gain.setTargetAtTime(m ? 0 : 1, ac.currentTime, .08);
+  list.forEach(c => { if (c.voP) c.voP.then(a => { if (a) a.muted = m; }); if (c.v) c.v.muted = m || !c.sound; });
+  muteBtn.textContent = m ? "Sound off" : "Sound on";
+  muteBtn.setAttribute("aria-label", m ? "Turn sound on" : "Turn sound off");
+}
+muteBtn.addEventListener("click", () => { setMuted(!muted); muteBtn.blur(); });
+
+/* ------------------------------------------------------------------ scroll */
+let cur = -1, raf = 0, endTimer = 0, hintTimer = 0;
+
+function measure() {
+  list.forEach(c => { c.top = c.sec.getBoundingClientRect().top + scrollY; c.height = c.sec.offsetHeight; fit(c); });
+}
+function stopVideo(c) {
+  if (!c || !c.v) return;
+  c.v.pause(); c.v.currentTime = 0; c.vf.classList.remove("done");
+}
+function playVideo(c) {
+  if (!c.v || c.vmissing) return;
+  c.vf.classList.remove("done");
+  c.v.currentTime = 0; c.v.volume = 1; c.v.muted = muted || !c.sound;
+  c.v.play().catch(() => {});
+}
+function enter(i) {
+  const prev = list[cur];
+  cur = i; const c = list[i];
+  if (want === i) want = null;
+  list.forEach((k, j) => {
+    k.cap.classList.toggle("on", j === i && k.kind !== "video");
+    if (k.frame) k.frame.classList.toggle("on", j === i && !k.missing);
+    if (k.vf) k.vf.classList.toggle("on", j === i && !k.vmissing);
+  });
+  if (prev && prev !== c) stopVideo(prev);
+  if (started) playVideo(c);
+  if (prev && prev.kind === "end") prev.cap.classList.remove("title");
+  creditEl.textContent = c.credit || "";
+  stopVO();
+  clearTimeout(endTimer);
+  if (started) {
+    if (c.vo) voTimer = setTimeout(() => playVO(c), 900);
+    if (c.kind === "end") { bedTo(0, 4); endTimer = setTimeout(() => c.cap.classList.add("title"), 5400); }
+    else { bedTo(c.bed !== undefined ? c.bed : BED_LEVEL, c.cut ? .3 : 3); tensionTo(c.tension || 0); }
+  }
+}
+function tick() {
+  raf = 0;
+  if (!started) return;
+  const y = scrollY, vh = innerHeight, mid = y + vh * .5;
+  let i = list.length - 1;
+  for (let k = 0; k < list.length; k++) { if (!list[k].skip && mid < list[k].top + list[k].height) { i = k; break; } }
+  if (i !== cur) enter(i);
+  const c = list[i], p = clamp((y - c.top) / Math.max(1, c.height - vh), 0, 1);
+  if (c.img_el && c.zoom && !reduce) c.img_el.style.transform = `scale(${1 + (c.zoom - 1) * ease(p)})`;
+  if (c.kind === "end" && p > .6) c.cap.classList.add("title");
+  if (y > 20 && hint.classList.contains("on")) hint.classList.remove("on");
+}
+const onScroll = () => { if (!raf) raf = requestAnimationFrame(tick); };
+addEventListener("scroll", onScroll, { passive: true });
+addEventListener("resize", () => { measure(); onScroll(); });
+addEventListener("load", () => { measure(); onScroll(); });
+
+let want = null, wantTimer = 0;
+function step(d, instant) {
+  let t = want !== null ? want : cur;          // fast key presses keep adding up
+  do { t += d; } while (list[t] && list[t].skip);
+  if (!list[t]) return;
+  want = t; clearTimeout(wantTimer); wantTimer = setTimeout(() => { want = null; }, 1600);
+  scrollTo({ top: list[t].top, behavior: (reduce || instant) ? "auto" : "smooth" });
+}
+addEventListener("keydown", e => {
+  if (!started || e.metaKey || e.ctrlKey || e.altKey) return;
+  const k = e.key;
+  if (k === "ArrowDown" || k === "ArrowRight" || k === "PageDown" || (k === " " && !e.shiftKey)) { e.preventDefault(); step(1); }
+  else if (k === "ArrowUp" || k === "ArrowLeft" || k === "PageUp" || (k === " " && e.shiftKey)) { e.preventDefault(); step(-1); }
+  else if (k === "m" || k === "M") setMuted(!muted);
+});
+document.addEventListener("visibilitychange", () => { if (document.hidden) stopVO(); });
+
+/* ------------------------------------------------------------------ begin */
+$("#begin").addEventListener("click", async () => {
+  try { initAudio(); await ac.resume(); } catch (e) { ac = null; }
+  started = true;
+  list.forEach(c => { if (c.vo) c.voP = loadVO(c.vo); });
+  document.body.classList.remove("locked");
+  gate.classList.add("out");
+  scrollTo(0, 0); measure();
+  list.forEach(c => { if (c.v) c.v.preload = "auto"; });
+  const first = list.find(c => !c.skip);
+  if (first && first.kind === "video") { measure(); cur = -1; tick(); }
+  else setTimeout(() => { measure(); cur = -1; tick(); if (ac) bedTo(BED_LEVEL, 7); }, 900);
+  hintTimer = setTimeout(() => { if (scrollY < 20) hint.classList.add("on"); }, 6500);
+});
+
+window.__bc = { go: i => scrollTo(0, list[i].top), get state() { return { cur, started, muted, n: list.length, ids: list.map(c => c.id) }; },
+                get audio() { return ac && { state: ac.state, bed: bus.gain.value, tens: tens.gain.value, duck: duckNode.gain.value }; },
+                get analyser() { return ac; }, bus: () => bus, master: () => master };
+})();
+</script>
+</body>
+</html>
