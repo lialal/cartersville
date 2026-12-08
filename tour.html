@@ -123,7 +123,7 @@
         <a href="https://eji.org/lynching-in-america-supplement-by-county-11-2024" target="_blank">EJI, Lynching in America by county</a> ·
         <a href="https://evhsonline.org" target="_blank">Etowah Valley Historical Society</a>
       </p>
-      <p>Map tiles © OpenStreetMap contributors © CARTO. Route lines are straight lines between stops, not roads. Use the directions links to drive.</p>
+      <p>Map tiles © OpenStreetMap contributors. Route lines are straight lines between stops, not roads. Use the directions links to drive.</p>
     </div>
   </aside>
   <div id="map"></div>
@@ -208,8 +208,8 @@ const WALK_ORDER = ["chs","oldct","felton_plaque","ct1903","oakhill"];
 let mode="drive", start="cass", showPlaques=true, addEchota=false, activeId=null;
 
 const map = L.map('map',{zoomControl:true,scrollWheelZoom:true}).setView([34.19,-84.82],11);
-L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',{
-  attribution:'&copy; OpenStreetMap contributors &copy; CARTO', maxZoom:19}).addTo(map);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{
+  attribution:'&copy; OpenStreetMap contributors', maxZoom:19}).addTo(map);
 
 const layer = L.layerGroup().addTo(map);
 const markers = {};
