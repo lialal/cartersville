@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Under the Bleachers: A Bartow County Tour</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link href="https://fonts.googleapis.com/css2?family=Libre+Caslon+Text:ital,wght@0,400;0,700;1,400&family=Inter:wght@400;500;600&family=Special+Elite&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper:#f3eee3; --ink:#1d1b17; --muted:#6b655a; --rule:#d6cdb9;
+    --red:#a8321f; --marker:#1f3a2e; --unofficial:#a8321f;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--paper);color:var(--ink);font-family:Inter,system-ui,sans-serif}
+  .app{display:grid;grid-template-columns:420px 1fr;height:100vh}
+  aside{overflow-y:auto;border-right:1px solid var(--rule);padding:28px 26px 60px}
+  #map{height:100%;background:#e8e2d4}
+  h1{font-family:"Libre Caslon Text",serif;font-size:30px;line-height:1.1;margin:0 0 8px;letter-spacing:-.01em}
+  .kicker{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--red);font-weight:600;margin-bottom:10px}
+  .lede{font-family:"Libre Caslon Text",serif;font-size:15.5px;line-height:1.55;color:#33302a;margin:0 0 20px}
+  .controls{border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);padding:14px 0;margin-bottom:18px}
+  .label{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:0 0 8px;font-weight:600}
+  .seg{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+  .seg button{font:500 13px Inter,sans-serif;border:1px solid var(--ink);background:transparent;color:var(--ink);padding:7px 11px;border-radius:2px;cursor:pointer}
+  .seg button.on{background:var(--ink);color:var(--paper)}
+  .toggles label{display:flex;gap:8px;align-items:center;font-size:13.5px;margin:6px 0;cursor:pointer}
+  .meta{font-size:12.5px;color:var(--muted);margin-top:10px;line-height:1.5}
+  .meta a{color:var(--red)}
+  ol.stops{list-style:none;padding:0;margin:0}
+  .stop{border-bottom:1px solid var(--rule);padding:16px 0;cursor:pointer}
+  .stop:hover h3{text-decoration:underline}
+  .stop.active{background:linear-gradient(90deg,rgba(168,50,31,.07),transparent)}
+  .stop .num{display:inline-flex;width:24px;height:24px;border-radius:50%;background:var(--ink);color:var(--paper);font-size:12px;font-weight:600;align-items:center;justify-content:center;margin-right:8px;vertical-align:2px}
+  .stop h3{display:inline;font-family:"Libre Caslon Text",serif;font-size:18px;margin:0}
+  .stop .where{font-size:12px;color:var(--muted);margin:6px 0 8px 32px}
+  .stop .body{margin-left:32px;font-size:14px;line-height:1.55;display:none}
+  .stop.active .body{display:block}
+  .stop .body p{margin:0 0 10px}
+  .look{font-style:italic;font-family:"Libre Caslon Text",serif;color:#3a362f}
+  .src{font-size:12px;color:var(--muted)}
+  .src a{color:var(--muted)}
+  .go{display:inline-block;font-size:12.5px;font-weight:600;color:var(--red);text-decoration:none;margin-top:2px}
+  .plaque{margin:12px 0 6px;background:var(--unofficial);color:#fbf4e8;padding:14px 16px 12px;border-radius:3px;position:relative;box-shadow:inset 0 0 0 3px #fbf4e8, inset 0 0 0 4px var(--unofficial)}
+  .plaque .ptitle{font-family:"Special Elite",monospace;font-size:15px;letter-spacing:.06em;text-transform:uppercase;text-align:center;margin-bottom:8px}
+  .plaque .ptext{font-family:"Libre Caslon Text",serif;font-size:13.5px;line-height:1.5}
+  .plaque .ptag{font-size:10px;letter-spacing:.14em;text-transform:uppercase;text-align:center;margin-top:10px;opacity:.85}
+  .nomap{margin-top:26px;padding:16px;border:1px dashed var(--ink)}
+  .nomap h2{font-family:"Libre Caslon Text",serif;font-size:19px;margin:0 0 8px}
+  .nomap p{font-size:14px;line-height:1.55;margin:0 0 10px}
+  .closing{font-family:"Libre Caslon Text",serif;font-size:22px;margin:30px 0 8px;line-height:1.3}
+  .sources{font-size:12px;color:var(--muted);line-height:1.6;margin-top:24px}
+  .sources a{color:var(--muted)}
+  .pin{width:28px;height:28px;border-radius:50%;background:var(--ink);color:var(--paper);display:flex;align-items:center;justify-content:center;font:600 12px Inter,sans-serif;border:2px solid var(--paper);box-shadow:0 1px 4px rgba(0,0,0,.35)}
+  .pin.school{background:var(--red)}
+  .pin.off{background:#9c958a}
+  .ppin{width:22px;height:22px;background:var(--unofficial);border:2px solid #fbf4e8;transform:rotate(45deg);box-shadow:0 1px 4px rgba(0,0,0,.35)}
+  .leaflet-popup-content{font-family:Inter,sans-serif;font-size:13px;line-height:1.45;margin:12px 14px}
+  .leaflet-popup-content b{font-family:"Libre Caslon Text",serif;font-size:15px}
+  .leaflet-popup-content .plaque{margin:8px 0 0}
+  @media (max-width:860px){
+    .app{grid-template-columns:1fr;grid-template-rows:46vh auto;height:auto}
+    #map{height:46vh;position:sticky;top:0;z-index:1}
+    aside{border-right:0;order:2}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside>
+    <div class="kicker">A tour of Bartow County, Georgia</div>
+    <h1>Under the Bleachers</h1>
+    <p class="lede">Every stop on this tour is a place people in Bartow County pass without thinking: a school, a courthouse lawn, a cemetery, a river. Start from a high school and follow the history the land carries but the signs mostly don't say.</p>
+
+    <div class="controls">
+      <p class="label">Tour</p>
+      <div class="seg" id="modeSeg">
+        <button data-mode="drive" class="on">Driving tour</button>
+        <button data-mode="walk">Walking tour (downtown Cartersville)</button>
+      </div>
+      <div id="startWrap">
+        <p class="label">Start from</p>
+        <div class="seg" id="startSeg">
+          <button data-start="cass" class="on">Cass High</button>
+          <button data-start="chs">Cartersville High</button>
+          <button data-start="woodland">Woodland High</button>
+        </div>
+      </div>
+      <div class="toggles">
+        <label><input type="checkbox" id="showPlaques" checked> Show unofficial markers</label>
+        <label id="echotaWrap"><input type="checkbox" id="addEchota"> Add the New Echota detour (about 35 minutes north)</label>
+      </div>
+      <div class="meta" id="meta"></div>
+    </div>
+
+    <ol class="stops" id="stops"></ol>
+
+    <div class="nomap">
+      <h2>Not on this map</h2>
+      <p>The Cherokee families who lived on these land lots before 1838. Their homes and fields are under every stop on this tour, and almost none of them are marked.</p>
+      <p>The people lynched in Bartow County. The Equal Justice Initiative documents three racial terror lynchings of Black people here. There is no marker for any of them, and the record doesn't even hold all of their names.</p>
+      <div class="plaque">
+        <div class="ptitle">Two Names</div>
+        <div class="ptext">This marker has no location. Two of the people lynched in this county were never named in the record. Unknown Confederate soldiers in Cassville each got a headstone. These two got nothing. Put this marker wherever you are standing.</div>
+        <div class="ptag">Unofficial marker · artist-made</div>
+      </div>
+    </div>
+
+    <p class="closing">What history do we choose to learn?</p>
+
+    <div class="sources">
+      <p><b>About the two layers.</b> Black-and-white stops are the official record: real places, with facts drawn from the sources below. Red diamond markers are <i>unofficial markers</i>, written for this project. They interpret the record; they are not historical documents.</p>
+      <p><b>Sources:</b>
+        <a href="https://www.hmdb.org/m.asp?m=40585" target="_blank">Bartow County marker (HMDB)</a> ·
+        <a href="https://www.hmdb.org/m.asp?m=13471" target="_blank">Tumlin / Etowah Mounds marker (HMDB)</a> ·
+        <a href="https://www.georgiaencyclopedia.org/articles/history-archaeology/rebecca-latimer-felton-1835-1930" target="_blank">Rebecca Latimer Felton (New Georgia Encyclopedia)</a> ·
+        <a href="https://en.wikipedia.org/wiki/Oak_Hill_Cemetery_(Cartersville,_Georgia)" target="_blank">Oak Hill Cemetery</a> ·
+        <a href="https://dlg.usg.edu/record/dlg_ghm_confederate-dead" target="_blank">Confederate Dead marker, Cassville (DLG)</a> ·
+        <a href="https://exploregeorgia.org/cartersville/arts-culture/museums/noble-hill-wheeler-memorial-center" target="_blank">Noble Hill-Wheeler Memorial Center</a> ·
+        <a href="https://en.wikipedia.org/wiki/New_Echota" target="_blank">New Echota</a> ·
+        <a href="https://en.wikipedia.org/wiki/Woodland_High_School_(Cartersville,_Georgia)" target="_blank">Woodland High School</a> ·
+        <a href="https://en.wikipedia.org/wiki/Cass_High_School_(Georgia)" target="_blank">Cass High School</a> ·
+        <a href="https://eji.org/lynching-in-america-supplement-by-county-11-2024" target="_blank">EJI, Lynching in America by county</a> ·
+        <a href="https://evhsonline.org" target="_blank">Etowah Valley Historical Society</a>
+      </p>
+      <p>Map tiles © OpenStreetMap contributors © CARTO. Route lines are straight lines between stops, not roads. Use the directions links to drive.</p>
+    </div>
+  </aside>
+  <div id="map"></div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const STOPS = [
+  { id:"cass", name:"Cass High School", school:true, tours:["drive"], ll:[34.20636,-84.81914],
+    where:"1000 Colonel Way, White",
+    facts:["The county's first name lives on here. Cass County was created in 1832 out of Cherokee land and named for Lewis Cass, Andrew Jackson's Secretary of War, whose office carried out Indian Removal.",
+           "In 1861 the state renamed the county Bartow. The school, and the town of Cassville, kept the old name."],
+    look:"Look up at the stadium sign on a Friday night.",
+    plaque:{t:"The Name on the Stadium", x:"Lewis Cass ran the federal department that removed the Cherokee from this ground. The county took his name off in 1861 because he sided with the Union, not because of what he did here. This school still carries it every Friday night."}},
+  { id:"chs", name:"Cartersville High School", school:true, tours:["drive","walk"], ll:[34.1700,-84.7904],
+    where:"320 E. Church St., Cartersville",
+    facts:["Founded in 1924, a year after Georgia passed its law requiring state history to be taught.",
+           "One of the local historians who narrated Bartow County's 1985 TV history series introduced himself as a Cartersville High graduate."],
+    look:"Walk west on Church Street toward the old courthouse.",
+    plaque:null},
+  { id:"woodland", name:"Woodland High School", school:true, tours:["drive"], ll:[34.12000,-84.83306],
+    where:"800 Old Alabama Rd. SE, Cartersville",
+    facts:["Opened in 1997 on a campus on the Etowah River.",
+           "The same river ran through the Cherokee Nation, and past the mound town a few miles upstream that was built centuries before that."],
+    look:"Find the river from campus.",
+    plaque:{t:"Downstream", x:"The Etowah was a Cherokee river before it was a county line or a campus view. The water passing this school passed the mounds first."}},
+  { id:"mounds", name:"Etowah Indian Mounds", tours:["drive"], ll:[34.1274,-84.80723],
+    where:"813 Indian Mounds Rd. SE, Cartersville",
+    facts:["A Mississippian town of thousands of people, built centuries before the Cherokee Nation and long before Georgia existed. It is the most intact Mississippian site in the Southeast.",
+           "In the 1832 land lottery, a white settler named Lewis Tumlin drew the land lot that contained the mounds."],
+    look:"Stand on the largest mound and find the river.",
+    plaque:{t:"Fortunate Drawer", x:"In 1832 the State of Georgia gave this land lot away by lottery. The winners were called fortunate drawers. The mounds came with the lot."}},
+  { id:"oldct", name:"Old Bartow County Courthouse (Bartow History Museum)", tours:["drive","walk"], ll:[34.16694,-84.79611],
+    where:"4 E. Church St., under the railroad bridge",
+    facts:["Built in 1869, after the county seat moved from burned-out Cassville to Cartersville. Now the county history museum."],
+    look:"Inside, notice where the museum says the county's story begins.",
+    plaque:null},
+  { id:"felton_plaque", name:"Rebecca Latimer Felton plaque", tours:["drive","walk"], ll:[34.1656,-84.79573],
+    where:"Friendship Plaza, behind the train depot",
+    facts:["A plaque put up in 2001 honors Felton, who lived just outside Cartersville and in 1922 became the first woman to sit in the U.S. Senate.",
+           "In 1897, in a speech later reprinted in newspapers, she said: “then I say lynch, a thousand times a week if necessary.” She was also the last member of Congress who had enslaved people."],
+    look:"Read the plaque. Notice what it includes.",
+    plaque:{t:"The Same Woman", x:"The first woman in the U.S. Senate. In 1897 she called for lynching Black men “a thousand times a week.” A year later a Black editor in Wilmington, N.C., answered her in print, and a white mob burned his press. Both stories are true. Only one is on the plaque."}},
+  { id:"ct1903", name:"Bartow County Courthouse & Confederate monument", tours:["drive","walk"], ll:[34.1658,-84.79722],
+    where:"W. Cherokee Ave. at N. Erwin St.",
+    facts:["The state's “Bartow County” marker stands here: the county was created from Cherokee County on Dec. 3, 1832, as Cass, and renamed on Dec. 6, 1861, for Confederate officer Francis S. Bartow.",
+           "A Confederate monument stands a few steps away."],
+    look:"Read the county marker. Notice what it says, and doesn't say, about how this land became a county.",
+    plaque:{t:"What the Marker Leaves Out", x:"Why was this land available in 1832? Where did the people who lived here go? Why was the name changed in 1861? The official marker answers none of these."}},
+  { id:"oakhill", name:"Oak Hill Cemetery", tours:["drive","walk"], ll:[34.1772,-84.8075],
+    where:"319 N. Erwin St., Cartersville",
+    facts:["Rebecca Latimer Felton is buried here. So is ironworks owner Mark Cooper, whose remains were moved here from his family cemetery.",
+           "According to local historians, a small Union fort stood on this hill during the war, guarding the railroad bridge over Pettit Creek."],
+    look:"Find the Felton stone.",
+    plaque:{t:"Names in Stone", x:"Her name is cut in stone here. Ask whose names are not."}},
+  { id:"cassville", name:"Cassville", tours:["drive"], ll:[34.24389,-84.85278],
+    where:"Cassville Rd. at Cass-White Rd.",
+    facts:["The first county seat of Cass County, laid out in 1833. In 1861 the town was briefly renamed “Manassas.” Union troops burned it in 1864, and the county seat never came back."],
+    look:"Look for what is left of a county seat.",
+    plaque:null},
+  { id:"cassvillecem", name:"Cassville Confederate Cemetery", tours:["drive"], ll:[34.25112,-84.84607],
+    where:"Cassville Cemetery, Shinall Gaines Rd. at Chunn Facin Rd.",
+    facts:["About 300 unknown Confederate soldiers who died in Cassville's wartime hospitals are buried here.",
+           "In 1899 the Cassville chapter of the United Daughters of the Confederacy placed a headstone on each grave. The UDC also worked to shape what Southern history textbooks taught."],
+    look:"Count the matching stones.",
+    plaque:{t:"Each One Got a Stone", x:"No one knew their names, so each one got a headstone anyway. Somebody decided they would be remembered."}},
+  { id:"noblehill", name:"Noble Hill-Wheeler Memorial Center", tours:["drive"], ll:[34.24693,-84.85807],
+    where:"2361 Joe Frank Harris Pkwy., Cassville",
+    facts:["Built in 1923 with Rosenwald funds as the first standard school for Black children in the Bartow County school system. Webster Wheeler came home from Detroit to help build it.",
+           "Today it is a museum of Black history in Bartow County. Check hours before you go."],
+    look:"Go inside. This is the one stop on the tour where the people telling the history are the people it happened to.",
+    plaque:{t:"Who Built This", x:"In 1923, Black families in Cassville raised money to match a Rosenwald grant and build a real school for their children. It is still standing."}},
+  { id:"echota", name:"New Echota (detour)", tours:["drive"], detour:true, ll:[34.53944,-84.90861],
+    where:"1211 Chatsworth Hwy. NE, Calhoun",
+    facts:["The capital of the Cherokee Nation from 1825, about 35 minutes north. Cherokee people printed their own newspaper here, the Cherokee Phoenix, in Cherokee and English.",
+           "The Treaty of New Echota, signed here in 1835 by a small minority, was used to justify removing the whole Nation. Cherokee families were assembled here for removal in 1838."],
+    look:"Visit the rebuilt print shop.",
+    plaque:{t:"Still Printing", x:"Georgia took this press. The Cherokee Phoenix is still published today, by the Cherokee Nation, in Oklahoma."}},
+];
+
+const WALK_ORDER = ["chs","oldct","felton_plaque","ct1903","oakhill"];
+let mode="drive", start="cass", showPlaques=true, addEchota=false, activeId=null;
+
+const map = L.map('map',{zoomControl:true,scrollWheelZoom:true}).setView([34.19,-84.82],11);
+L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',{
+  attribution:'&copy; OpenStreetMap contributors &copy; CARTO', maxZoom:19}).addTo(map);
+
+const layer = L.layerGroup().addTo(map);
+const markers = {};
+
+function miles(a,b){const R=3958.8,r=Math.PI/180,dLa=(b[0]-a[0])*r,dLo=(b[1]-a[1])*r;
+  const h=Math.sin(dLa/2)**2+Math.cos(a[0]*r)*Math.cos(b[0]*r)*Math.sin(dLo/2)**2;return 2*R*Math.asin(Math.sqrt(h));}
+
+function route(){
+  if(mode==="walk") return WALK_ORDER.map(id=>STOPS.find(s=>s.id===id));
+  let pool = STOPS.filter(s=>s.tours.includes("drive") && (!s.school || s.id===start) && (!s.detour || addEchota));
+  const first = pool.find(s=>s.id===start); pool = pool.filter(s=>s!==first);
+  const det = pool.filter(s=>s.detour); pool = pool.filter(s=>!s.detour);
+  const out=[first];
+  while(pool.length){const last=out[out.length-1];pool.sort((a,b)=>miles(last.ll,a.ll)-miles(last.ll,b.ll));out.push(pool.shift());}
+  return out.concat(det);
+}
+
+function plaqueHTML(p){return `<div class="plaque"><div class="ptitle">${p.t}</div><div class="ptext">${p.x}</div><div class="ptag">Unofficial marker · artist-made</div></div>`;}
+function gmaps(ll){return `https://www.google.com/maps/dir/?api=1&destination=${ll[0]},${ll[1]}&travelmode=${mode==="walk"?"walking":"driving"}`;}
+
+function render(){
+  layer.clearLayers();
+  const r = route();
+  const list = document.getElementById('stops'); list.innerHTML="";
+  const pts = r.map(s=>s.ll);
+  L.polyline(pts,{color:'#1d1b17',weight:2,dashArray:'4 6',opacity:.7}).addTo(layer);
+
+  let total=0; for(let i=1;i<pts.length;i++) total+=miles(pts[i-1],pts[i]);
+  const origin=pts[0], dest=pts[pts.length-1], way=pts.slice(1,-1).slice(0,9).map(p=>p.join(',')).join('|');
+  const full=`https://www.google.com/maps/dir/?api=1&origin=${origin.join(',')}&destination=${dest.join(',')}${way?`&waypoints=${encodeURIComponent(way)}`:''}&travelmode=${mode==="walk"?"walking":"driving"}`;
+  document.getElementById('meta').innerHTML = `${r.length} stops · about ${total.toFixed(mode==="walk"?1:0)} miles in straight lines${mode==="walk"?" (about 45 minutes on foot)":""}. <a href="${full}" target="_blank">Open the whole route in Google Maps &rarr;</a>`;
+
+  r.forEach((s,i)=>{
+    const n=i+1;
+    const icon=L.divIcon({className:'',html:`<div class="pin ${s.school?'school':''}">${n}</div>`,iconSize:[28,28],iconAnchor:[14,14]});
+    const popup=`<b>${n}. ${s.name}</b><br>${s.facts[0]}${(showPlaques&&s.plaque)?plaqueHTML(s.plaque):''}`;
+    const m=L.marker(s.ll,{icon}).addTo(layer).bindPopup(popup,{maxWidth:300});
+    m.on('click',()=>select(s.id,false));
+    markers[s.id]=m;
+    if(showPlaques && s.plaque){
+      const pi=L.divIcon({className:'',html:'<div class="ppin"></div>',iconSize:[22,22],iconAnchor:[-6,26]});
+      L.marker(s.ll,{icon:pi,interactive:true}).addTo(layer).bindPopup(`<b>${s.name}</b>${plaqueHTML(s.plaque)}`,{maxWidth:300});
+    }
+    const li=document.createElement('li'); li.className='stop'+(s.id===activeId?' active':''); li.id='li-'+s.id;
+    li.innerHTML=`<span class="num">${n}</span><h3>${s.name}</h3>
+      <div class="where">${s.where}</div>
+      <div class="body">${s.facts.map(f=>`<p>${f}</p>`).join('')}
+        <p class="look">${s.look}</p>
+        ${(showPlaques&&s.plaque)?plaqueHTML(s.plaque):''}
+        <a class="go" href="${gmaps(s.ll)}" target="_blank">Directions to this stop &rarr;</a></div>`;
+    li.addEventListener('click',()=>select(s.id,true));
+    list.appendChild(li);
+  });
+  map.fitBounds(L.latLngBounds(pts).pad(mode==="walk"?0.35:0.12));
+}
+
+function select(id,fromList){
+  activeId = (activeId===id && fromList) ? null : id;
+  document.querySelectorAll('.stop').forEach(el=>el.classList.toggle('active',el.id==='li-'+activeId));
+  if(activeId){
+    const s=STOPS.find(x=>x.id===activeId);
+    if(fromList){ map.flyTo(s.ll, mode==="walk"?17:14,{duration:.8}); markers[s.id].openPopup(); }
+    else document.getElementById('li-'+id).scrollIntoView({behavior:'smooth',block:'center'});
+  }
+}
+
+document.getElementById('modeSeg').addEventListener('click',e=>{
+  const b=e.target.closest('button'); if(!b) return;
+  mode=b.dataset.mode; document.querySelectorAll('#modeSeg button').forEach(x=>x.classList.toggle('on',x===b));
+  document.getElementById('startWrap').style.display = mode==="walk"?'none':'';
+  document.getElementById('echotaWrap').style.display = mode==="walk"?'none':'';
+  activeId=null; render();
+});
+document.getElementById('startSeg').addEventListener('click',e=>{
+  const b=e.target.closest('button'); if(!b) return;
+  start=b.dataset.start; document.querySelectorAll('#startSeg button').forEach(x=>x.classList.toggle('on',x===b));
+  activeId=null; render();
+});
+document.getElementById('showPlaques').addEventListener('change',e=>{showPlaques=e.target.checked;render();});
+document.getElementById('addEchota').addEventListener('change',e=>{addEchota=e.target.checked;render();});
+render();
+</script>
+</body>
+</html>
